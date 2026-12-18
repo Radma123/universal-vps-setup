@@ -1,0 +1,23 @@
+# Private inventories
+inventory/*
+!inventory/example.yml
+!inventory/local.yml
+!inventory/group_vars/
+inventory/group_vars/*
+!inventory/group_vars/all.yml
+
+# Secrets
+*.pem
+*.key
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Ansible
+*.retry
+
+# macOS
+.DS_Store

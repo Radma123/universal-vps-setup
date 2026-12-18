@@ -1,0 +1,40 @@
+---
+- name: Verify access before setup
+  ansible.builtin.import_playbook: verify.yml
+
+- name: Configure VPS
+  hosts: vps
+  gather_facts: true
+
+  roles:
+    - preflight
+
+    - role: fail2ban
+      become: true
+      when: fail2ban_enabled
+
+    - role: swap
+      become: true
+      when: >-
+        swap_mode == 'enabled' or (
+          swap_mode == 'auto'
+          and ansible_facts.swaptotal_mb == 0
+          and ansible_facts.memtotal_mb < swap_auto_ram_threshold_mb
+        )
+
+    - role: zram
+      become: true
+      when: >-
+        zram_mode == 'enabled' or (
+          zram_mode == 'auto'
+          and swap_mode == 'disabled'
+          and ansible_facts.swaptotal_mb == 0
+          and ansible_facts.memtotal_mb < zram_auto_ram_threshold_mb
+        )
+
+    - role: docker
+      when: docker_enabled
+
+    - role: ssh
+      become: true
+      when: ssh_hardening_enabled

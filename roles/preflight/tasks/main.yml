@@ -1,0 +1,75 @@
+---
+- name: Check operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['system'] == 'Linux'
+      - ansible_facts['distribution'] in ['Ubuntu', 'Debian']
+    fail_msg: >-
+      Unsupported OS: {{ ansible_facts['distribution'] }}
+      {{ ansible_facts['distribution_version'] }}
+
+- name: Check settings
+  ansible.builtin.assert:
+    that:
+      - ssh_permit_root_login in ['no', 'prohibit-password', 'yes']
+      - swap_mode in ['disabled', 'enabled', 'auto']
+      - zram_mode in ['disabled', 'enabled', 'auto']
+      - swap_size_mb | int > 0
+      - zram_percent | int > 0
+      - zram_percent | int <= 100
+      - not docker_rootless or admin_enabled
+    fail_msg: "Invalid settings in inventory or group_vars/all.yml"
+
+- name: Guard against SSH lockout
+  vars:
+    can_login_by_password: "{{ ssh_password_authentication }}"
+    can_login_as_admin_key: "{{ admin_enabled and admin_ssh_key_enabled }}"
+    can_login_as_root_key: "{{ ssh_permit_root_login != 'no' and root_ssh_key_enabled }}"
+  ansible.builtin.assert:
+    that:
+      - ssh_permit_root_login != 'no' or (admin_enabled and admin_sudo)
+      - can_login_by_password or can_login_as_admin_key or can_login_as_root_key
+    fail_msg: "Unsafe SSH settings: risk of losing access to server"
+  when: ssh_hardening_enabled
+
+- name: Check admin username
+  ansible.builtin.assert:
+    that:
+      - admin_username is match('^[a-z_][a-z0-9_-]{0,30}$')
+      - admin_username != 'root'
+    fail_msg: "Invalid admin_username: {{ admin_username }}"
+  when: admin_enabled
+
+- name: Check admin SSH key files on local machine
+  ansible.builtin.stat:
+    path: "{{ item | expanduser }}"
+  delegate_to: localhost
+  loop:
+    - "{{ admin_public_key_file }}"
+    - "{{ admin_private_key_file }}"
+  register: admin_keys
+  when: admin_enabled and admin_ssh_key_enabled
+
+- name: Assert admin SSH key files exist
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.isreg
+    fail_msg: "Missing SSH key file: {{ item.item }}"
+  loop: "{{ admin_keys.results }}"
+  when: admin_enabled and admin_ssh_key_enabled
+
+- name: Check root SSH public key file on local machine
+  ansible.builtin.stat:
+    path: "{{ root_public_key_file | expanduser }}"
+  delegate_to: localhost
+  register: root_key
+  when: root_ssh_key_enabled
+
+- name: Assert root SSH public key exists
+  ansible.builtin.assert:
+    that:
+      - root_key.stat.exists
+      - root_key.stat.isreg
+    fail_msg: "Missing root SSH key file: {{ root_public_key_file }}"
+  when: root_ssh_key_enabled

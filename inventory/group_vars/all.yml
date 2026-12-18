@@ -1,0 +1,41 @@
+---
+# --- Базовое подключение ---
+ansible_port: 22
+
+# --- добавить SSH-ключ для root ---
+root_ssh_key_enabled: false
+root_public_key_file: ~/.ssh/id_ed25519.pub
+
+# --- Новый юзер  ---
+admin_enabled: true
+admin_username: vpsadmin
+admin_sudo: true
+admin_ssh_key_enabled: true
+admin_public_key_file: ~/.ssh/id_ed25519.pub
+admin_private_key_file: ~/.ssh/id_ed25519
+
+# --- Настройка SSH (sshd_config) ---
+ssh_hardening_enabled: false
+# "no" | "prohibit-password" | "yes"
+ssh_permit_root_login: "no"
+ssh_password_authentication: false
+
+# --- Fail2ban ---
+fail2ban_enabled: false
+fail2ban_maxretry: 5
+fail2ban_findtime: 10m
+fail2ban_bantime: 1h
+
+# --- Память: Swap и Zram ---
+# Режимы: disabled | enabled | auto
+swap_mode: disabled
+swap_size_mb: 2048
+swap_auto_ram_threshold_mb: 2048
+
+zram_mode: disabled
+zram_percent: 50
+zram_auto_ram_threshold_mb: 4096
+
+# --- Docker ---
+docker_enabled: false
+docker_rootless: false

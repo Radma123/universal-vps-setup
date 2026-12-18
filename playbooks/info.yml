@@ -1,0 +1,8 @@
+---
+- name: Show system information
+  hosts: all
+  gather_facts: true
+  become: false
+
+  roles:
+    - info

@@ -1,0 +1,9 @@
+---
+
+- name: check machine (preflight)
+  hosts: all
+  gather_facts: true
+  become: false
+
+  roles:
+    - preflight

@@ -1,0 +1,36 @@
+---
+- name: Install Fail2ban
+  ansible.builtin.apt:
+    name:
+      - fail2ban
+      - python3-systemd
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Configure SSH jail
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/jail.d/sshd.local
+    mode: "0644"
+    content: |
+      [sshd]
+      enabled = true
+      backend = systemd
+      port = {{ ansible_port }}
+      maxretry = {{ fail2ban_maxretry }}
+      findtime = {{ fail2ban_findtime }}
+      bantime = {{ fail2ban_bantime }}
+  register: jail
+
+- name: Validate Fail2ban config
+  ansible.builtin.command: fail2ban-client -t
+  # т.к. это команда, то ansible не знает о результате и ошибочно считает, что произошли изменения, поэтому добавляем changed_when: false
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Enable Fail2ban
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    enabled: true
+    state: "{{ 'restarted' if jail.changed else 'started' }}"
+  when: not ansible_check_mode

@@ -1,0 +1,48 @@
+---
+- name: Verify server access
+  hosts: vps
+  gather_facts: false
+  become: false
+
+  tasks:
+    - name: Switch to admin with SSH key
+      ansible.builtin.set_fact:
+        ansible_user: "{{ admin_username }}"
+        ansible_ssh_private_key_file: "{{ admin_private_key_file }}"
+      when: admin_enabled and admin_ssh_key_enabled
+
+    - name: Switch to admin without SSH key
+      ansible.builtin.set_fact:
+        ansible_user: "{{ admin_username }}"
+      when: admin_enabled and not admin_ssh_key_enabled
+
+    - name: Get current user
+      ansible.builtin.command: id -un
+      register: current_user
+      changed_when: false
+      check_mode: false
+
+    - name: Check sudo access
+      ansible.builtin.command: id -u
+      become: true
+      register: root_uid
+      changed_when: false
+      check_mode: false
+      when: not admin_enabled or admin_sudo
+
+    - name: Assert admin access
+      ansible.builtin.assert:
+        that:
+          - current_user.stdout == admin_username
+          - not admin_sudo or root_uid.stdout == '0'
+        success_msg: "Verified access for {{ admin_username }}"
+        fail_msg: "Verification failed for {{ admin_username }}"
+      when: admin_enabled
+
+    - name: Assert root access
+      ansible.builtin.assert:
+        that:
+          - root_uid.stdout == '0'
+        success_msg: "Verified access for root"
+        fail_msg: "Verification failed for root"
+      when: not admin_enabled

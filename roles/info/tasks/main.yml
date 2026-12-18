@@ -1,0 +1,12 @@
+---
+- name: Print system information
+  ansible.builtin.debug:
+    msg:
+      - "Hostname: {{ ansible_facts['hostname'] }}"
+      - "OS: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}"
+      - "Architecture: {{ ansible_facts['architecture'] }}"
+      - "Logical CPUs: {{ ansible_facts['processor_vcpus'] | default('N/A') }}"
+      - "RAM: {{ ansible_facts['memtotal_mb'] }} MB"
+      - "Swap: {{ ansible_facts['swaptotal_mb'] | string + ' MB' if 'swaptotal_mb' in ansible_facts else 'N/A' }}"
+      - "Uptime: {{ ansible_facts['uptime_seconds'] }} seconds ({{ ansible_facts['uptime_seconds'] // 3600 }} hours)"
+      - "Kernel: {{ ansible_facts['kernel'] }}"

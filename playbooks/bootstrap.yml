@@ -1,0 +1,16 @@
+---
+- name: Bootstrap users and SSH keys
+  hosts: vps
+  gather_facts: true
+  vars_prompt:
+    - name: admin_hash
+      prompt: New admin password (Enter to skip if admin_enabled=false)
+      private: true
+      confirm: true
+      encrypt: sha512_crypt
+
+  roles:
+    - role: preflight
+      become: false
+    - role: users
+      become: true

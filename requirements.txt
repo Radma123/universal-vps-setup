@@ -1,0 +1,6 @@
+ansible
+passlib
+questionary
+rich
+PyYAML
+ansible-lint
