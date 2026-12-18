@@ -1,54 +1,99 @@
 # Universal VPS Setup
 
-Universal Ansible-based script for fast setupping your VPS !!!
+![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=for-the-badge&logo=ansible&logoColor=white)
+![Ubuntu](https://img.shields.io/badge/Ubuntu-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)
+![Debian](https://img.shields.io/badge/Debian-A81D33?style=for-the-badge&logo=debian&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
-## Requirements:
-- Ubuntu, Debian
-- MacOS, Linux, WSL to use Ansible playbooks
-- Python >= 3.X
+Ansible-based toolkit for fast, repeatable Ubuntu/Debian VPS provisioning.
 
-## Can be used on:
-тут дерево типа с разными конфигами из invenotry на впсках или локально 
+## Requirements
+
+- **Target VPS:** Ubuntu or Debian
+- **Control machine:** macOS, Linux, or Windows (WSL2)
+- **Python:** 3.12+ (for the latest `ansible` package)
+
+## Architecture
+
+One control machine can manage multiple servers using shared defaults (`inventory/group_vars/all.yml`) and isolated per-server inventories (gitignored):
+
+```mermaid
+flowchart LR
+    subgraph control["Control Machine (macOS / Linux / WSL)"]
+        defaults["group_vars/all.yml (shared defaults)"]
+        inv1["inventory/personal.yml"]
+        inv2["inventory/prod.yml"]
+        invLocal["inventory/local.yml"]
+        defaults --> inv1
+        defaults --> inv2
+        defaults --> invLocal
+    end
+
+    inv1 -->|"SSH (key / password)"| vps1["Personal VPS (Ubuntu / Debian)"]
+    inv2 -->|"SSH (key / password)"| vps2["Production VPS (Ubuntu / Debian)"]
+    invLocal -->|"local"| local["Local Machine (info only)"]
+```
 
 ## Capabilities
-- ( roles/info ) Gathering you system info
-- ( roles/ssh ) Configuring your SSH config
-- ( roles/users ) Creating new Admin or basic user
-- ( roles/swap ) Adjusting swap
-- ( roles/zram ) Adjusting zram
-- ( roles/fail2ban ) enabling different jail against DDoS and more
-- ( roles/docker ) installing whole docker
-- ( roles/preflight ) Minor pre checks for config sanity
 
+- `roles/info` — Gather and display system hardware/OS information
+- `roles/preflight` — Validate OS, settings, SSH key files, and guard against SSH lockout
+- `roles/users` — Create an admin user (optional `sudo`) and deploy SSH keys for admin and/or `root`
+- `roles/ssh` — Harden `/etc/ssh/sshd_config` with config validation and backup
+- `roles/fail2ban` — Enable the `sshd` jail to block SSH brute-force attacks
+- `roles/swap` — Create and persist a swap file (`enabled` / `auto` / `disabled`)
+- `roles/zram` — Configure compressed RAM swap via `zram-tools` (`enabled` / `auto` / `disabled`)
+- `roles/docker` — Install Docker Engine (standard or Rootless) with Compose and Buildx plugins
 
-## Quick start
+## Quick Start
 
-### MacOS
+### macOS
 
 ```bash
+git clone https://github.com/Radma123/universal-vps-setup.git
+cd universal-vps-setup
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+
+# Optional: only needed if you connect with PASS=1 (SSH password auth)
+brew install hudochenkov/sshpass/sshpass
+```
+
+### Linux / WSL2 (Ubuntu / Debian)
+
+```bash
+sudo apt update
+sudo apt install -y git make python3-venv python3-pip openssh-client sshpass
+
+git clone https://github.com/Radma123/universal-vps-setup.git
+cd universal-vps-setup
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r requirements.txt
 ```
 
-## Подготовка
+## Configuration
 
-Создать inventory интерактивно:
+### Option A — Interactive wizard
 
 ```bash
 make init
 ```
 
-Либо скопировать шаблон вручную:
+### Option B — Manual setup
 
 ```bash
 cp inventory/example.yml inventory/personal.yml
 ```
 
-- Общие дефолты хранятся в `inventory/group_vars/all.yml`.
-- Параметры конкретного сервера — в `inventory/<name>.yml` (игнорируется Git).
+- Shared defaults are stored in `inventory/group_vars/all.yml`.
+- Per-server connection details and overrides are stored in `inventory/<name>.yml` (ignored by Git).
 
-## All commands
+## Commands
+
+### Option A — Via Make
 
 ```bash
 make info      SERVER=personal [PASS=1]
@@ -60,4 +105,19 @@ make apply     SERVER=personal [PASS=1]
 make syntax
 ```
 
-enter `PASS=1` if you using pass authentification via SSH ( may need `sshpass` on local machine).
+### Option B — Direct `ansible-playbook`
+
+```bash
+ansible-playbook playbooks/info.yml      -i inventory/personal.yml [-k]
+ansible-playbook playbooks/check.yml     -i inventory/personal.yml [-k]
+ansible-playbook playbooks/bootstrap.yml -i inventory/personal.yml [-k]
+ansible-playbook playbooks/verify.yml    -i inventory/personal.yml -K [-k]
+ansible-playbook playbooks/setup.yml     -i inventory/personal.yml -K --check [-k]
+ansible-playbook playbooks/setup.yml     -i inventory/personal.yml -K [-k]
+```
+
+- Pass `PASS=1` (or `-k`) when using SSH password authentication (requires `sshpass` on the control machine).
+- `-K` prompts for the `sudo` password.
+- Test locally without a VPS: `make info SERVER=local` or `ansible-playbook playbooks/info.yml -i inventory/local.yml`.
+
+> **Safety note:** Enable `ssh_hardening_enabled: true` only after `make verify` succeeds and while keeping a backup SSH session (or provider console) open.
