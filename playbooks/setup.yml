@@ -1,13 +1,15 @@
 ---
 - name: Verify access before setup
   ansible.builtin.import_playbook: verify.yml
+  tags: [always]
 
 - name: Configure VPS
   hosts: vps
   gather_facts: true
 
   roles:
-    - preflight
+    - role: preflight
+      tags: [always]
 
     - role: fail2ban
       become: true

@@ -9,23 +9,22 @@ all:
       # Если первый вход по паролю — закомментируй и запускай с PASS=1.
       ansible_ssh_private_key_file: ~/.ssh/id_ed25519
 
-  vars:
-    # Пользователи (переопределяй по желанию)
-    admin_username: vpsadmin
-    
-    # admin_enabled: true
-    # admin_sudo: true
-    # admin_ssh_key_enabled: true
-    # root_ssh_key_enabled: false
+      # Пользователи (переопределяй по желанию)
+      admin_username: vpsadmin
 
-    # Политика SSH (включать после make verify)
-    # ssh_hardening_enabled: false
-    # ssh_permit_root_login: "no"          # no | prohibit-password | yes
-    # ssh_password_authentication: false
+      # admin_enabled: true
+      # admin_sudo: true
+      # admin_ssh_key_enabled: true
+      # root_ssh_key_enabled: false
 
-    # Компоненты
-    # fail2ban_enabled: false
-    # swap_mode: auto
-    # zram_mode: disabled
-    # docker_enabled: false
-    # docker_rootless: false
+      # Политика SSH (включать после make verify)
+      # ssh_hardening_enabled: false
+      # ssh_permit_root_login: "no"          # no | prohibit-password | yes
+      # ssh_password_authentication: false
+
+      # Компоненты
+      # fail2ban_enabled: false
+      # swap_mode: auto
+      # zram_mode: disabled
+      # docker_enabled: false
+      # docker_rootless: false

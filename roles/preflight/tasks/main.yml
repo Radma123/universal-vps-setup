@@ -22,13 +22,13 @@
 
 - name: Guard against SSH lockout
   vars:
-    can_login_by_password: "{{ ssh_password_authentication }}"
-    can_login_as_admin_key: "{{ admin_enabled and admin_ssh_key_enabled }}"
-    can_login_as_root_key: "{{ ssh_permit_root_login != 'no' and root_ssh_key_enabled }}"
+    admin_access: "{{ admin_enabled and admin_sudo and (admin_ssh_key_enabled or ssh_password_authentication) }}"
+    root_access: >-
+      {{ ssh_permit_root_login != 'no' and
+         (root_ssh_key_enabled or (ssh_permit_root_login == 'yes' and ssh_password_authentication)) }}
   ansible.builtin.assert:
     that:
-      - ssh_permit_root_login != 'no' or (admin_enabled and admin_sudo)
-      - can_login_by_password or can_login_as_admin_key or can_login_as_root_key
+      - admin_access or root_access
     fail_msg: "Unsafe SSH settings: risk of losing access to server"
   when: ssh_hardening_enabled
 

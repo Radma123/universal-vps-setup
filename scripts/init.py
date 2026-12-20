@@ -21,6 +21,38 @@ def confirm(label: str, default: bool = False) -> bool:
     return value
 
 
+def configure_ssh(host: dict) -> None:
+    host["ssh_hardening_enabled"] = confirm("Настроить правила входа по SSH при make apply?")
+    if not host["ssh_hardening_enabled"]:
+        return
+
+    while True:
+        root_login = questionary.select(
+            "Вход под root по SSH",
+            choices=[
+                questionary.Choice("Запретить полностью", value="no"),
+                questionary.Choice("Разрешить только по ключу", value="prohibit-password"),
+                questionary.Choice("Разрешить по общим правилам", value="yes"),
+            ],
+        ).ask()
+        if root_login is None:
+            raise SystemExit("Отменено.")
+        if root_login == "no" and not host.get("admin_sudo"):
+            print("[yellow]Для запрета входа root нужен отдельный администратор с sudo.[/yellow]")
+            continue
+
+        password = confirm("Разрешить вход по паролю и интерактивную аутентификацию SSH?")
+        admin_access = host.get("admin_sudo") and (host.get("admin_ssh_key_enabled") or password)
+        root_access = root_login != "no" and (
+            host.get("root_ssh_key_enabled") or (root_login == "yes" and password)
+        )
+        if admin_access or root_access:
+            host["ssh_permit_root_login"] = root_login
+            host["ssh_password_authentication"] = password
+            return
+        print("[yellow]Нет способа входа с правами администратора. Измени правила или добавь ключ через make init.[/yellow]")
+
+
 def main() -> None:
     name = ask("Имя сервера (inventory)", "personal")
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", name):
@@ -47,22 +79,22 @@ def main() -> None:
         default_key = ask("Приватный ключ для входа", default_key)
         host["ansible_ssh_private_key_file"] = default_key
 
-    vars_: dict = {}
-
     admin_enabled = confirm("Создать отдельного пользователя-админа?", default=True)
-    vars_["admin_enabled"] = admin_enabled
+    host["admin_enabled"] = admin_enabled
     if admin_enabled:
-        vars_["admin_username"] = ask("Имя нового пользователя", "vpsadmin")
-        vars_["admin_sudo"] = confirm("Выдать sudo?", default=True)
-        vars_["admin_ssh_key_enabled"] = confirm("Добавить SSH-ключ админу?", default=True)
-        if vars_["admin_ssh_key_enabled"]:
+        host["admin_username"] = ask("Имя нового пользователя", "vpsadmin")
+        host["admin_sudo"] = confirm("Выдать sudo?", default=True)
+        host["admin_ssh_key_enabled"] = confirm("Добавить SSH-ключ админу?", default=True)
+        if host["admin_ssh_key_enabled"]:
             key = ask("Приватный ключ админа", default_key)
-            vars_["admin_private_key_file"] = key
-            vars_["admin_public_key_file"] = ask("Публичный ключ админа", f"{key}.pub")
+            host["admin_private_key_file"] = key
+            host["admin_public_key_file"] = ask("Публичный ключ админа", f"{key}.pub")
 
     if confirm("Добавить SSH-ключ для root?", default=False):
-        vars_["root_ssh_key_enabled"] = True
-        vars_["root_public_key_file"] = ask("Публичный ключ для root", f"{default_key}.pub")
+        host["root_ssh_key_enabled"] = True
+        host["root_public_key_file"] = ask("Публичный ключ для root", f"{default_key}.pub")
+
+    configure_ssh(host)
 
     selected = questionary.checkbox(
         "Выберите компоненты",
@@ -72,16 +104,16 @@ def main() -> None:
         raise SystemExit("Отменено.")
 
     if "fail2ban" in selected:
-        vars_["fail2ban_enabled"] = True
+        host["fail2ban_enabled"] = True
     if "swap" in selected:
-        vars_["swap_mode"] = "enabled"
+        host["swap_mode"] = "enabled"
     if "zram" in selected:
-        vars_["zram_mode"] = "enabled"
+        host["zram_mode"] = "enabled"
     if "docker" in selected:
-        vars_["docker_enabled"] = True
-        vars_["docker_rootless"] = confirm("Использовать Rootless Docker?", default=False)
+        host["docker_enabled"] = True
+        host["docker_rootless"] = confirm("Использовать Rootless Docker?", default=False)
 
-    config = {"all": {"hosts": {"vps": host}, "vars": vars_}}
+    config = {"all": {"hosts": {"vps": host}}}
     with path.open("x") as stream:
         yaml.safe_dump(config, stream, sort_keys=False, allow_unicode=True)
 

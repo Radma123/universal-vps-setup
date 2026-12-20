@@ -91,7 +91,22 @@ cp inventory/example.yml inventory/personal.yml
 - Shared defaults are stored in `inventory/group_vars/all.yml`.
 - Per-server connection details and overrides are stored in `inventory/<name>.yml` (ignored by Git).
 
-## Commands
+## Command steps & meaning
+
+| Step | Command | What to check |
+| --- | --- | --- |
+| 1 | `make info SERVER=personal` | Optionally confirm the server's OS and hardware. |
+| 2 | `make check SERVER=personal` | Check OS compatibility, configuration and local SSH key files. |
+| 3 | `make bootstrap SERVER=personal` | Create the configured administrator and install SSH keys. Set a password for the new account when prompted. |
+| 4 | `make verify SERVER=personal` | Confirm the expected username and sudo access. Enter the administrator's sudo password at the `BECOME password` prompt. |
+| 5 | `make plan SERVER=personal` | Review the proposed changes in Ansible check mode. |
+| 6 | `make apply SERVER=personal` | Apply the selected components and SSH settings. |
+
+If the initial SSH login uses a password, append `PASS=1` to steps 1–3. Omit it from step 4 onward if the administrator uses an SSH key.
+
+Keep a backup session open while applying SSH changes. Afterward, open a fresh SSH connection as the administrator and run `sudo whoami`. Confirm it prints `root` before closing the backup session.
+
+## Raw Commands
 
 ### Option A — Via Make
 
